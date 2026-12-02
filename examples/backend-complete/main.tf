@@ -100,7 +100,7 @@ module "vpc_connector" {
 
 # 4b. Cloud NAT with Static IP (for outbound API calls)
 module "cloud_nat" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloud-nat?ref=v1.2.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloud-nat?ref=v2.1.0"
 
   project_id       = var.project_id
   region           = var.region
@@ -115,7 +115,7 @@ module "cloud_nat" {
 
 # 5. Cloud Run Backend Service
 module "backend_service" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.9"
 
   project_id   = var.project_id
   region       = var.region
@@ -131,9 +131,15 @@ module "backend_service" {
   min_instances = var.backend_min_instances
   max_instances = var.backend_max_instances
 
+  # lynx-haven runs background work after the HTTP response (queue worker,
+  # retry sweeps/producers, token warmer). Request-based CPU billing
+  # (cpu_idle = true) starves those goroutines, and scale-to-zero recycles
+  # the in-memory queue — so keep CPU always-on and at least one instance.
+  cpu_idle = false
+
   # VPC Access for Cloud SQL and Cloud NAT for outbound traffic
   vpc_connector_name = module.vpc_connector.connector_id
-  vpc_egress         = "all-traffic" # Route ALL traffic through VPC to use Cloud NAT
+  vpc_egress         = "ALL_TRAFFIC" # Route ALL traffic through VPC to use Cloud NAT
 
   # Environment variables
   # lynx-haven reads a single DATABASE_URL DSN (internal/platform/config/config.go),

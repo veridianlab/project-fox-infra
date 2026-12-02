@@ -8,7 +8,7 @@ backend_image         = "gcr.io/project-fox-staging/lynx-haven:latest"
 backend_port          = 8080
 backend_cpu_limit     = "1"
 backend_memory_limit  = "512Mi"
-backend_min_instances = 0  # Scale to zero for cost savings
+backend_min_instances = 1  # lynx-haven background queue/producers need a warm instance; never scale to zero
 backend_max_instances = 10
 
 # Database

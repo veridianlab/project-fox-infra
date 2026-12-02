@@ -40,7 +40,7 @@ variable "backend_memory_limit" {
 variable "backend_min_instances" {
   description = "Backend minimum instances"
   type        = number
-  default     = 0
+  default     = 1 # lynx-haven background queue/producers require a warm instance
 }
 
 variable "backend_max_instances" {
