@@ -11,7 +11,7 @@ This Terraform module provisions a Google Cloud Run service with configurable re
 - ✅ Secret Manager integration
 - ✅ VPC connector support for private networking
 - ✅ Custom service account support
-- ✅ Public access IAM configuration
+- ✅ Opt-in public access IAM (`allow_unauthenticated`, default `false`)
 - ✅ Environment-based labeling
 
 ## Usage
@@ -20,7 +20,7 @@ This Terraform module provisions a Google Cloud Run service with configurable re
 
 ```hcl
 module "cloud_run_service" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v2.2.0"
 
   project_id   = "my-gcp-project"
   region       = "asia-southeast1"
@@ -34,7 +34,7 @@ module "cloud_run_service" {
 
 ```hcl
 module "frontend" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v2.2.0"
 
   project_id   = "project-fox-production"
   region       = "asia-southeast1"
@@ -65,7 +65,7 @@ output "frontend_url" {
 
 ```hcl
 module "backend_api" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v2.2.0"
 
   project_id   = "project-fox-production"
   region       = "asia-southeast1"
@@ -119,7 +119,7 @@ output "api_url" {
 
 | Name      | Version |
 | --------- | ------- |
-| terraform | >= 1.0  |
+| terraform | >= 1.9 (the `allow_unauthenticated` validation references `ingress`; cross-variable validation needs Terraform 1.9+) |
 | google    | >= 5.0  |
 
 ## Providers
@@ -148,6 +148,7 @@ output "api_url" {
 | vpc_egress            | VPC egress setting (all-traffic or private-ranges) | `string`                              | `"private-ranges-only"` |    no    |
 | service_account_email | Service account email for the Cloud Run service    | `string`                              | `null`                  |    no    |
 | ingress               | Cloud Run ingress (see note below)                 | `string`                              | `"INGRESS_TRAFFIC_ALL"` |    no    |
+| allow_unauthenticated | Grant `roles/run.invoker` to `allUsers` (see note below) | `bool`                          | `false`                 |    no    |
 
 ## Outputs
 
@@ -183,7 +184,10 @@ output "api_url" {
 
 ## Notes
 
-- This module configures public access (`allUsers` has `roles/run.invoker`)
+- Public access is **opt-in**: `allow_unauthenticated` defaults to `false`, so by default the module does NOT grant `roles/run.invoker` to `allUsers`.
+- **Frontend services behind the external LB** (serverless NEG + `EXTERNAL_MANAGED`) must set `allow_unauthenticated = true`: the global external Application Load Balancer invokes the service without an invoker identity, so `allUsers` is required for the LB path to work.
+- **API services routed through Cloud Armor** keep `allow_unauthenticated = false` (the default) so only explicitly authorized identities can invoke. Grant per-identity access in the consumer config with a separate `google_cloud_run_service_iam_member` (e.g. the Cloud Scheduler service account) — such grants are independent IAM members and keep working when the `allUsers` member is absent.
+- The module validates that `allow_unauthenticated = false` pairs with `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — an authenticated-only service on open ingress is still reachable from any address, bypassing the LB and Cloud Armor.
 - Services are labeled with `environment` and `managed-by=terraform`
 - Traffic is always routed 100% to the latest revision
 - Requires the Cloud Run API to be enabled in your GCP project

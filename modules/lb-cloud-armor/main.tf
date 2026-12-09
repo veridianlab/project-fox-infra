@@ -96,11 +96,69 @@ resource "google_compute_backend_service" "backend" {
   }
 }
 
-# URL map routes all traffic to the single backend service
+# Optional second serverless NEG pointing at the API Cloud Run service.
+# Present only when var.api_backend is set; when null (the default) this
+# resource, its backend service and the path matcher below are not created,
+# so frontend-only consumers see exactly the same plan as before.
+resource "google_compute_region_network_endpoint_group" "api_serverless_neg" {
+  count = var.api_backend != null ? 1 : 0
+
+  project               = var.project_id
+  name                  = "${var.lb_name}-api-neg"
+  network_endpoint_type = "SERVERLESS"
+  region                = var.api_backend.cloudrun_service_location
+
+  cloud_run {
+    service = var.api_backend.cloudrun_service_name
+  }
+}
+
+# Backend service wrapping the API serverless NEG, with the SAME Cloud Armor
+# policy attached as the frontend backend service — the IP allow-list guards
+# both doors. No new forwarding rule is involved: the API is reached through
+# the existing URL map + forwarding rule via the /api/* path matcher.
+resource "google_compute_backend_service" "api_backend_service" {
+  count = var.api_backend != null ? 1 : 0
+
+  project               = var.project_id
+  name                  = "${var.lb_name}-api-backend"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  protocol              = "HTTPS"
+
+  backend {
+    group = google_compute_region_network_endpoint_group.api_serverless_neg[0].id
+  }
+
+  security_policy = google_compute_security_policy.cloud_armor.id
+
+  log_config {
+    enable      = true
+    sample_rate = 1.0
+  }
+}
+
+# URL map routes all traffic to the frontend backend service; when api_backend
+# is set, a path matcher additionally routes /api/* to the API backend service
+# (which carries the same Cloud Armor policy). The default_service — used both
+# as the URL-map fallback and inside the path matcher — always stays the
+# frontend backend service.
 resource "google_compute_url_map" "url_map" {
   project         = var.project_id
   name            = "${var.lb_name}-urlmap"
   default_service = google_compute_backend_service.backend.id
+
+  dynamic "path_matcher" {
+    for_each = var.api_backend != null ? [var.api_backend] : []
+    content {
+      name            = "${var.lb_name}-api-paths"
+      default_service = google_compute_backend_service.backend.id
+
+      path_rule {
+        paths   = ["/api/*"]
+        service = google_compute_backend_service.api_backend_service[0].id
+      }
+    }
+  }
 }
 
 # Suffix on the managed cert name so domain-list changes trigger create-before-destroy
