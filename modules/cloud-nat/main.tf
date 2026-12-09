@@ -36,8 +36,8 @@ resource "google_compute_router_nat" "nat" {
   }
 
   # Optional: Configure min and max ports per VM
-  min_ports_per_vm                   = var.min_ports_per_vm
-  max_ports_per_vm                   = var.max_ports_per_vm
-  enable_dynamic_port_allocation     = var.enable_dynamic_port_allocation
+  min_ports_per_vm                    = var.min_ports_per_vm
+  max_ports_per_vm                    = var.max_ports_per_vm
+  enable_dynamic_port_allocation      = var.enable_dynamic_port_allocation
   enable_endpoint_independent_mapping = var.enable_endpoint_independent_mapping
 }

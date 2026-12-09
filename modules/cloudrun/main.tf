@@ -21,11 +21,11 @@ resource "google_cloud_run_v2_service" "default" {
 
     containers {
       image = var.image
-      
+
       ports {
         container_port = var.port
       }
-      
+
       resources {
         limits = {
           cpu    = var.cpu_limit
@@ -33,7 +33,7 @@ resource "google_cloud_run_v2_service" "default" {
         }
         cpu_idle = var.cpu_idle
       }
-      
+
       dynamic "env" {
         for_each = var.env_vars
         content {
@@ -56,20 +56,31 @@ resource "google_cloud_run_v2_service" "default" {
       }
     }
   }
-  
+
   traffic {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
     percent = 100
   }
-  
+
   labels = {
     environment = var.environment
     managed-by  = "terraform"
   }
 }
 
-# IAM policy to allow unauthenticated access
+# allUsers invoker, on by default (allow_unauthenticated defaults to true,
+# preserving unconditional public access). A global external LB invoking
+# through a serverless NEG cannot present an invoker identity to Cloud Run,
+# so allUsers is required for services fronted by one; ingress
+# (INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER), not this IAM member, is the
+# boundary that closes the direct *.run.app door. Setting false opts into
+# authenticated-only invocation, paired with that ingress. Explicit
+# per-identity grants (e.g. the Cloud Scheduler service account's
+# roles/run.invoker member) are separate IAM member resources in the
+# consumer config and are unaffected by this count.
 resource "google_cloud_run_service_iam_member" "public_access" {
+  count = var.allow_unauthenticated ? 1 : 0
+
   project  = var.project_id
   service  = google_cloud_run_v2_service.default.name
   location = var.region
