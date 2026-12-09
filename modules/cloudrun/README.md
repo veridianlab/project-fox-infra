@@ -27,6 +27,8 @@ module "cloud_run_service" {
   service_name = "my-service"
   environment  = "production"
   image        = "gcr.io/my-project/my-image:latest"
+
+  allow_unauthenticated = true
 }
 ```
 
@@ -42,7 +44,11 @@ module "frontend" {
   environment  = "production"
 
   image        = "gcr.io/project-fox-production/frontend:v1.2.3"
-  port         = 3000"
+  port         = 3000
+
+  # Fronted by the external LB (lb-cloud-armor) — the LB invokes the service
+  # without an invoker identity, so public access is required.
+  allow_unauthenticated = true
 
   cpu_limit    = "2"
   memory_limit = "1Gi"
@@ -74,6 +80,11 @@ module "backend_api" {
 
   image        = "gcr.io/project-fox-production/lynx-haven:v2.1.0"
   port         = 8080
+
+  # Routed through the LB + Cloud Armor via a serverless NEG — close the
+  # direct *.run.app door; invoker access is granted per identity instead.
+  ingress               = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+  allow_unauthenticated = false
 
   cpu_limit    = "2"
   memory_limit = "2Gi"

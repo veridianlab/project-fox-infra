@@ -159,6 +159,14 @@ resource "google_compute_url_map" "url_map" {
       }
     }
   }
+
+  dynamic "host_rule" {
+    for_each = var.api_backend != null ? [var.api_backend] : []
+    content {
+      hosts        = ["*"]
+      path_matcher = "${var.lb_name}-api-paths"
+    }
+  }
 }
 
 # Suffix on the managed cert name so domain-list changes trigger create-before-destroy

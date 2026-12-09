@@ -42,6 +42,8 @@ module "my_service" {
   service_name = "my-service"
   environment  = "production"
   image        = "gcr.io/my-project/my-image:latest"
+
+  allow_unauthenticated = true
 }
 ```
 
