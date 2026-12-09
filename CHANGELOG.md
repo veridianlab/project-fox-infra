@@ -12,13 +12,13 @@ Route the API through the same LB + Cloud Armor policy (project-fox-infra#6): th
 ### Added
 
 - `api_backend` optional input in `lb-cloud-armor` module (`cloudrun_service_name`, `cloudrun_service_location`). When set: a second serverless NEG and a second backend service carrying the SAME Cloud Armor policy are created, and the URL map gains a `/api/*` path matcher routing to the API backend service. `default_service` stays the frontend backend service. With the default `null`, the module produces exactly the same resources as before (no diff for frontend-only consumers). No new forwarding rule, certificate, or IP — only existing objects are reused.
-- `allow_unauthenticated` variable in `cloudrun` module (default `false`) guarding the `allUsers` `roles/run.invoker` IAM member with `count`. Explicit per-identity grants (e.g. Cloud Scheduler's service account) are separate IAM members and are unaffected.
+- `allow_unauthenticated` variable in `cloudrun` module (default `true` — today's behavior) guarding the `allUsers` `roles/run.invoker` IAM member with `count`. Setting it `false` opts into authenticated-only invocation; explicit per-identity grants (e.g. Cloud Scheduler's service account) are separate IAM members and are unaffected.
 - Validation in `cloudrun` module: `allow_unauthenticated = false` requires `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` so an authenticated-only service can't sit on open ingress. Requires Terraform >= 1.9 (cross-variable validation).
 
 ### Consumers / apply order (gated)
 
-- lynx-haven environment wiring (separate PR): backend module call gains `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"`, `allow_unauthenticated = false`, and the LB `api_backend` wiring. Staging rehearsal first (path matcher applied and verified before the direct door closes); production only after the deploy hold is lifted.
-- project-fox-fe (separate PR): deploy workflows point `VITE_API_BASE_URL` at the LB origin; FE module calls set `allow_unauthenticated = true` (external-LB serverless NEG requires `allUsers`).
+- lynx-haven environment wiring (separate PR): backend module call gains `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` and the LB `api_backend` wiring — the backend keeps its `allUsers` invoker (required for external-LB serverless-NEG backends), and the ingress flip closes the direct `*.run.app` door so every request must traverse the LB + Armor policy. Staging rehearsal gate, meaningful only at/after the ingress flip (before it the checks pass trivially): (i) `/api/*` through the LB works, (ii) the backend's direct `*.run.app` URL is no longer served from the public internet, (iii) Cloud Scheduler token warming still succeeds. Rehearsal first; production only after the deploy hold is lifted.
+- project-fox-fe (separate PR): deploy workflows point `VITE_API_BASE_URL` at the LB origin; FE module calls keep the default `allow_unauthenticated = true` (external-LB serverless NEG requires `allUsers`).
 
 ## [1.2.0] - 2026-05-29
 

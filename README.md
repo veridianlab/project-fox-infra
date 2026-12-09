@@ -29,7 +29,7 @@ A production-ready module for deploying containerized applications to Google Clo
 - Secret Manager integration
 - VPC connector support
 - Custom service account
-- Opt-in public access IAM (`allow_unauthenticated`, default `false`)
+- Public access IAM toggle (`allow_unauthenticated`, default `true`)
 
 **Quick Example**:
 
@@ -42,8 +42,6 @@ module "my_service" {
   service_name = "my-service"
   environment  = "production"
   image        = "gcr.io/my-project/my-image:latest"
-
-  allow_unauthenticated = true
 }
 ```
 

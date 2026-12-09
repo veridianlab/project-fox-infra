@@ -109,9 +109,9 @@ variable "ingress" {
 }
 
 variable "allow_unauthenticated" {
-  description = "Grant roles/run.invoker to allUsers. Must be true for services fronted by a global external HTTPS LB via a serverless NEG (the LB invokes the service without an invoker identity). Keep the default false for API services routed through Cloud Armor, and grant explicit per-identity run.invoker instead (e.g. the Cloud Scheduler service account — a separate IAM member in the consumer config)."
+  description = "Grant roles/run.invoker to allUsers. Defaults to true, preserving unconditional public access. A global external HTTPS LB invoking through a serverless NEG cannot present an invoker identity to Cloud Run, so allUsers is required for services fronted by one — ingress = \"INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER\" is the boundary that closes the direct *.run.app door. Set false only for authenticated-only services, paired with that ingress; explicit per-identity grants (e.g. the Cloud Scheduler service account) are separate IAM members in the consumer config."
   type        = bool
-  default     = false
+  default     = true
 
   # Cross-variable references in variable validation require Terraform >= 1.9.
   validation {

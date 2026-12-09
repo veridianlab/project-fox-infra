@@ -68,12 +68,16 @@ resource "google_cloud_run_v2_service" "default" {
   }
 }
 
-# Public access is opt-in. When allow_unauthenticated = true the EXTERNAL_MANAGED
-# LB pattern keeps working (the global external LB invokes the service through a
-# serverless NEG without an invoker identity, so allUsers is required). When
-# false (default), only explicitly granted identities can invoke — e.g. a Cloud
-# Scheduler service account's own roles/run.invoker member, which is a separate
-# IAM member resource in the consumer config and is unaffected by this count.
+# allUsers invoker, on by default (allow_unauthenticated defaults to true,
+# preserving unconditional public access). A global external LB invoking
+# through a serverless NEG cannot present an invoker identity to Cloud Run,
+# so allUsers is required for services fronted by one; ingress
+# (INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER), not this IAM member, is the
+# boundary that closes the direct *.run.app door. Setting false opts into
+# authenticated-only invocation, paired with that ingress. Explicit
+# per-identity grants (e.g. the Cloud Scheduler service account's
+# roles/run.invoker member) are separate IAM member resources in the
+# consumer config and are unaffected by this count.
 resource "google_cloud_run_service_iam_member" "public_access" {
   count = var.allow_unauthenticated ? 1 : 0
 

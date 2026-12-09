@@ -11,7 +11,7 @@ This Terraform module provisions a Google Cloud Run service with configurable re
 - ✅ Secret Manager integration
 - ✅ VPC connector support for private networking
 - ✅ Custom service account support
-- ✅ Opt-in public access IAM (`allow_unauthenticated`, default `false`)
+- ✅ Public access IAM toggle (`allow_unauthenticated`, default `true`)
 - ✅ Environment-based labeling
 
 ## Usage
@@ -27,8 +27,6 @@ module "cloud_run_service" {
   service_name = "my-service"
   environment  = "production"
   image        = "gcr.io/my-project/my-image:latest"
-
-  allow_unauthenticated = true
 }
 ```
 
@@ -159,7 +157,7 @@ output "api_url" {
 | vpc_egress            | VPC egress setting (all-traffic or private-ranges) | `string`                              | `"private-ranges-only"` |    no    |
 | service_account_email | Service account email for the Cloud Run service    | `string`                              | `null`                  |    no    |
 | ingress               | Cloud Run ingress (see note below)                 | `string`                              | `"INGRESS_TRAFFIC_ALL"` |    no    |
-| allow_unauthenticated | Grant `roles/run.invoker` to `allUsers` (see note below) | `bool`                          | `false`                 |    no    |
+| allow_unauthenticated | Grant `roles/run.invoker` to `allUsers` (see note below) | `bool`                          | `true`                  |    no    |
 
 ## Outputs
 
@@ -195,14 +193,14 @@ output "api_url" {
 
 ## Notes
 
-- Public access is **opt-in**: `allow_unauthenticated` defaults to `false`, so by default the module does NOT grant `roles/run.invoker` to `allUsers`.
-- **Frontend services behind the external LB** (serverless NEG + `EXTERNAL_MANAGED`) must set `allow_unauthenticated = true`: the global external Application Load Balancer invokes the service without an invoker identity, so `allUsers` is required for the LB path to work.
-- **API services routed through Cloud Armor** keep `allow_unauthenticated = false` (the default) so only explicitly authorized identities can invoke. Grant per-identity access in the consumer config with a separate `google_cloud_run_service_iam_member` (e.g. the Cloud Scheduler service account) — such grants are independent IAM members and keep working when the `allUsers` member is absent.
-- The module validates that `allow_unauthenticated = false` pairs with `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — an authenticated-only service on open ingress is still reachable from any address, bypassing the LB and Cloud Armor.
+- Public access is **on by default**: `allow_unauthenticated` defaults to `true`, so the module grants `roles/run.invoker` to `allUsers` unless you opt out — matching the module's previous unconditional behavior.
+- **Services fronted by the external LB** (serverless NEG + `EXTERNAL_MANAGED`) require `allow_unauthenticated = true` (the default): a global external Application Load Balancer cannot present an invoker identity to Cloud Run, so `allUsers` must be present for the LB path to work at all.
+- `allow_unauthenticated = false` opts into **authenticated-only invocation** — only explicitly granted identities can invoke. Grant per-identity access in the consumer config with a separate `google_cloud_run_service_iam_member` (e.g. the Cloud Scheduler service account) — such grants are independent IAM members and are unaffected by the module's `allUsers` member.
+- The module validates that `allow_unauthenticated = false` pairs with `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — **ingress is the security boundary**: an authenticated-only service on open ingress is still reachable from any address, bypassing the LB and Cloud Armor.
 - Services are labeled with `environment` and `managed-by=terraform`
 - Traffic is always routed 100% to the latest revision
 - Requires the Cloud Run API to be enabled in your GCP project
-- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable). When fronting the service with the `lb-cloud-armor` module for IP allowlisting, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` so the `*.run.app` URL stops bypassing the LB.
+- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable from the internet). When fronting the service with the `lb-cloud-armor` module, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — that closes the direct `*.run.app` door so every request must traverse the LB (and its Cloud Armor policy).
 
 ## Versioning
 
