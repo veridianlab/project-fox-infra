@@ -9,11 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Route the API through the same LB + Cloud Armor policy (project-fox-infra#6): the Cloud Armor IP allow-list now guards both the frontend and the backend API instead of static assets only.
 
+### Breaking Changes
+
+- **`modules/cloudrun` now requires Terraform >= 1.9** (new `modules/cloudrun/versions.tf`). The `allow_unauthenticated` validation reads `var.ingress`, and cross-variable validation is a Terraform 1.9 feature — on 1.0–1.8 the module fails at `terraform init` with `Unsupported Terraform Core version`. Raise the consumer root's `required_version` to `>= 1.9` (the generic snippets in `QUICKSTART.md` and `MIGRATION.md` still say `>= 1.0`). The module also now declares `hashicorp/google >= 5.0`; raise any root still pinned to 4.x.
+
 ### Added
 
 - `api_backend` optional input in `lb-cloud-armor` module (`cloudrun_service_name`, `cloudrun_service_location`). When set: a second serverless NEG and a second backend service carrying the SAME Cloud Armor policy are created, and the URL map gains a `/api/*` path matcher routing to the API backend service. `default_service` stays the frontend backend service. With the default `null`, the module produces exactly the same resources as before (no diff for frontend-only consumers). No new forwarding rule, certificate, or IP — only existing objects are reused.
 - `allow_unauthenticated` variable in `cloudrun` module (default `true` — today's behavior) guarding the `allUsers` `roles/run.invoker` IAM member with `count`. Setting it `false` opts into authenticated-only invocation; explicit per-identity grants (e.g. Cloud Scheduler's service account) are separate IAM members and are unaffected.
 - Validation in `cloudrun` module: `allow_unauthenticated = false` requires `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` so an authenticated-only service can't sit on open ingress. Requires Terraform >= 1.9 (cross-variable validation).
+
+### Changed
+
+- `google_cloud_run_service_iam_member.public_access` in `modules/cloudrun` is now created with `count`, so its address becomes `...public_access[0]` while `allow_unauthenticated` stays at its default `true`. Terraform migrates the pre-existing un-keyed object automatically: the plan reads `# ... has moved to ...public_access[0]` with **0 to add, 0 to change, 0 to destroy** (verified on Terraform 1.9.8), so the `allUsers` binding is not revoked and no `moved` block or `terraform state mv` is needed. The resource's content is unchanged.
 
 ### Consumers / apply order (gated)
 

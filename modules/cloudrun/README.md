@@ -79,10 +79,12 @@ module "backend_api" {
   image        = "gcr.io/project-fox-production/lynx-haven:v2.1.0"
   port         = 8080
 
-  # Routed through the LB + Cloud Armor via a serverless NEG — close the
-  # direct *.run.app door; invoker access is granted per identity instead.
+  # Fronted by the LB + Cloud Armor through a serverless NEG (`api_backend` in
+  # the lb-cloud-armor module). The LB presents no invoker identity, so the
+  # allUsers invoker must stay (default true) or every /api/* request from the
+  # LB gets a 403; ingress is the boundary that closes the direct *.run.app door.
   ingress               = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
-  allow_unauthenticated = false
+  allow_unauthenticated = true
 
   cpu_limit    = "2"
   memory_limit = "2Gi"
@@ -92,7 +94,7 @@ module "backend_api" {
 
   # VPC Access for Cloud SQL
   vpc_connector_name = module.vpc_connector.connector_id
-  vpc_egress         = "private-ranges-only"
+  vpc_egress         = "PRIVATE_RANGES_ONLY"
 
   # Service account for Secret Manager access
   service_account_email = module.service_account.email
@@ -154,7 +156,7 @@ output "api_url" {
 | env_vars              | Environment variables                              | `map(string)`                         | `{}`                    |    no    |
 | secrets               | Secret environment variables from Secret Manager   | `map(object({secret_name, version}))` | `{}`                    |    no    |
 | vpc_connector_name    | VPC Access Connector name for private network      | `string`                              | `null`                  |    no    |
-| vpc_egress            | VPC egress setting (all-traffic or private-ranges) | `string`                              | `"private-ranges-only"` |    no    |
+| vpc_egress            | VPC egress setting (`ALL_TRAFFIC` or `PRIVATE_RANGES_ONLY`) | `string`                    | `"PRIVATE_RANGES_ONLY"` |    no    |
 | service_account_email | Service account email for the Cloud Run service    | `string`                              | `null`                  |    no    |
 | ingress               | Cloud Run ingress (see note below)                 | `string`                              | `"INGRESS_TRAFFIC_ALL"` |    no    |
 | allow_unauthenticated | Grant `roles/run.invoker` to `allUsers` (see note below) | `bool`                          | `true`                  |    no    |
@@ -200,7 +202,7 @@ output "api_url" {
 - Services are labeled with `environment` and `managed-by=terraform`
 - Traffic is always routed 100% to the latest revision
 - Requires the Cloud Run API to be enabled in your GCP project
-- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable from the internet). When fronting the service with the `lb-cloud-armor` module, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — that closes the direct `*.run.app` door so every request must traverse the LB (and its Cloud Armor policy).
+- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable from the internet). When fronting the service with the `lb-cloud-armor` module, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — that closes the direct `*.run.app` door so the LB is the only **public** path, and every public request traverses Cloud Armor. That ingress value still admits requests originating inside the project's VPC / a VPC-SC perimeter, and those never reach the LB or its policy — so the IP allow-list does not govern in-VPC callers; keep in-VPC reach in mind when treating it as the platform's access control.
 
 ## Versioning
 
