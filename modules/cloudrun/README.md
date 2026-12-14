@@ -202,7 +202,7 @@ output "api_url" {
 - Services are labeled with `environment` and `managed-by=terraform`
 - Traffic is always routed 100% to the latest revision
 - Requires the Cloud Run API to be enabled in your GCP project
-- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable from the internet). When fronting the service with the `lb-cloud-armor` module, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — that closes the direct `*.run.app` door so the LB is the only **public** path, and every public request traverses Cloud Armor. That ingress value still admits requests originating inside the project's VPC / a VPC-SC perimeter, and those never reach the LB or its policy — so the IP allow-list does not govern in-VPC callers; keep in-VPC reach in mind when treating it as the platform's access control.
+- **Ingress** defaults to `INGRESS_TRAFFIC_ALL` (the `*.run.app` URL is reachable from the internet). When fronting the service with the `lb-cloud-armor` module, set `ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"` — that closes the direct `*.run.app` door so the LB is the only **public** path, and every public request traverses Cloud Armor. That ingress value still admits requests originating inside the project's VPC / a VPC-SC perimeter, and those never reach the LB or its policy — so the IP allow-list does not govern in-VPC callers; keep in-VPC reach in mind when treating it as the platform's access control. Concretely: the `tailscale-exit-node` VM runs in the production VPC and dev traffic (superuser sessions included) egresses through it, so test once after the flip whether that VM can still reach the service's `*.run.app` URL directly (`modules/lb-cloud-armor/README.md` note 10, rehearsal check (iv)).
 
 ## Versioning
 
