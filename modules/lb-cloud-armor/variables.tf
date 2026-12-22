@@ -28,6 +28,15 @@ variable "cloudrun_service_location" {
   type        = string
 }
 
+variable "api_backend" {
+  description = "Optional second Cloud Run service (the API) routed via a /api/* path matcher on the same URL map. It gets its own serverless NEG and backend service carrying the SAME Cloud Armor policy, so one IP allow-list guards both the frontend (default_service) and the API. Set to null (default) to keep the frontend-only behavior with today's exact resource set."
+  type = object({
+    cloudrun_service_name     = string
+    cloudrun_service_location = string
+  })
+  default = null
+}
+
 variable "domains" {
   description = "Domains served by the Google-managed SSL certificate (up to 100 SANs)"
   type        = list(string)

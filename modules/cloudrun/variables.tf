@@ -107,3 +107,15 @@ variable "ingress" {
     error_message = "ingress must be one of INGRESS_TRAFFIC_ALL, INGRESS_TRAFFIC_INTERNAL_ONLY, INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
   }
 }
+
+variable "allow_unauthenticated" {
+  description = "Grant roles/run.invoker to allUsers. Defaults to true, preserving unconditional public access. A global external HTTPS LB invoking through a serverless NEG cannot present an invoker identity to Cloud Run, so allUsers is required for services fronted by one — ingress = \"INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER\" is the boundary that closes the direct *.run.app door. Set false only for authenticated-only services, paired with that ingress; explicit per-identity grants (e.g. the Cloud Scheduler service account) are separate IAM members in the consumer config."
+  type        = bool
+  default     = true
+
+  # Cross-variable references in variable validation require Terraform >= 1.9.
+  validation {
+    condition     = var.allow_unauthenticated || var.ingress == "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+    error_message = "allow_unauthenticated = false requires ingress = \"INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER\" — an authenticated-only service that still accepts INGRESS_TRAFFIC_ALL is reachable from any address and bypasses the LB and Cloud Armor. Set ingress = \"INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER\", or set allow_unauthenticated = true if the service must stay publicly invocable."
+  }
+}

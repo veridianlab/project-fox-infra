@@ -8,6 +8,11 @@ output "backend_service_id" {
   value       = google_compute_backend_service.backend.id
 }
 
+output "api_backend_service_id" {
+  description = "ID of the backend service fronting the API serverless NEG behind the /api/* path matcher. Null when api_backend is not set."
+  value       = var.api_backend != null ? google_compute_backend_service.api_backend_service[0].id : null
+}
+
 output "security_policy_id" {
   description = "ID of the Cloud Armor security policy"
   value       = google_compute_security_policy.cloud_armor.id

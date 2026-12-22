@@ -29,13 +29,13 @@ A production-ready module for deploying containerized applications to Google Clo
 - Secret Manager integration
 - VPC connector support
 - Custom service account
-- Public access IAM setup
+- Public access IAM toggle (`allow_unauthenticated`, default `true`)
 
 **Quick Example**:
 
 ```hcl
 module "my_service" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v1.1.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/cloudrun?ref=v2.2.0"
 
   project_id   = "my-gcp-project"
   region       = "asia-southeast1"
@@ -155,7 +155,7 @@ Global external HTTPS Load Balancer with Cloud Armor (access-controlled via appl
 
 ```hcl
 module "api_lb" {
-  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/lb-cloud-armor?ref=v1.2.0"
+  source = "git::https://github.com/veridianlab/project-fox-infra.git//modules/lb-cloud-armor?ref=v2.2.0"
 
   project_id  = "my-gcp-project"
   region      = "asia-southeast1"
