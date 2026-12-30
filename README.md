@@ -345,6 +345,8 @@ project-fox-infra/
 
 ## Contributing
 
+Run the local verify gate with `./scripts/verify.sh`; install the pre-push hook once with `git config core.hooksPath .githooks` (skip a push with `VERIFY_SKIP=1 git push`).
+
 ### Adding a New Module
 
 1. Create a new directory under `modules/`

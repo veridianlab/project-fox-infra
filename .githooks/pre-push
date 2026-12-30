@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the local verify gate before every push.
+# Skip once with: VERIFY_SKIP=1 git push
+set -euo pipefail
+
+if [[ "${VERIFY_SKIP:-}" == "1" ]]; then
+  echo "pre-push: skipped (VERIFY_SKIP=1)"
+  exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [[ -z "$REPO_ROOT" ]]; then
+  REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
+
+exec "$REPO_ROOT/scripts/verify.sh"
